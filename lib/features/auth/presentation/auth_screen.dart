@@ -37,6 +37,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final horizontalPadding = (media.size.width * .055)
+        .clamp(16.0, 28.0)
+        .toDouble();
+    final cardWidth = (media.size.width - horizontalPadding * 2).clamp(
+      0.0,
+      430.0,
+    );
+    final verticalPadding = (media.size.height * .035)
+        .clamp(20.0, 28.0)
+        .toDouble();
     final auth = ref.watch(authNotifierProvider);
     final notifier = ref.read(authNotifierProvider.notifier);
     return Scaffold(
@@ -51,40 +62,61 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 28, 22, 28),
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                verticalPadding,
+                horizontalPadding,
+                verticalPadding,
+              ),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 430),
+                constraints: BoxConstraints.tightFor(width: cardWidth),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      width: 72,
-                      height: 72,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppTheme.maroon, AppTheme.maroonDark],
-                        ),
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppTheme.maroon.withValues(alpha: .22),
-                            blurRadius: 24,
-                            offset: const Offset(0, 10),
+                    Text(
+                      'MINE..',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineLarge
+                          ?.copyWith(
+                            fontFamily: 'MinePlaywrite',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 38,
+                            color: AppTheme.maroon,
                           ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.favorite_rounded,
-                        color: Colors.white,
-                        size: 34,
-                      ),
                     ),
-                    const SizedBox(height: 18),
+                    // Container(
+                    //   width: 72,
+                    //   height: 72,
+                    //   alignment: Alignment.center,
+                    //   decoration: BoxDecoration(
+                    //     gradient: const LinearGradient(
+                    //       colors: [AppTheme.maroon, AppTheme.maroonDark],
+                    //     ),
+                    //     borderRadius: BorderRadius.circular(24),
+                    //     boxShadow: [
+                    //       BoxShadow(
+                    //         color: AppTheme.maroon.withValues(alpha: .22),
+                    //         blurRadius: 24,
+                    //         offset: const Offset(0, 10),
+                    //       ),
+                    //     ],
+                    //   ),
+                    //   child: const Icon(
+                    //     Icons.favorite_rounded,
+                    //     color: Colors.white,
+                    //     size: 34,
+                    //   ),
+                    // ),
+                    SizedBox(height: 45),
                     Text(
                       _signUp ? 'Create your account' : 'Welcome back',
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium,
+
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.ink.withValues(alpha: .87),
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(

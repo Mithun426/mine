@@ -11,7 +11,7 @@ class DiscoverNotifier extends Notifier<DiscoverState> {
   DiscoverRepository get _repository => ref.read(discoverRepositoryProvider);
 
   Future<void> load(String uid) async {
-    state = const DiscoverState(isLoading: true);
+    state = state.copyWith(isLoading: true, clearError: true);
     try {
       final profiles = (await _repository.load(uid))
           .map(
@@ -30,11 +30,19 @@ class DiscoverNotifier extends Notifier<DiscoverState> {
           )
           .toList();
 
-      state = DiscoverState(profiles: profiles);
+      state = DiscoverState(hasLoaded: true, profiles: profiles);
     } on RepositoryException catch (e) {
-      state = DiscoverState(error: e.message);
+      state = state.copyWith(
+        isLoading: false,
+        hasLoaded: true,
+        error: e.message,
+      );
     } catch (_) {
-      state = const DiscoverState(error: 'Could not load profiles');
+      state = state.copyWith(
+        isLoading: false,
+        hasLoaded: true,
+        error: 'Could not load profiles',
+      );
     }
   }
 

@@ -290,15 +290,15 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
     }
 
     if (!_isActing) {
-      if (state.isLoading && state.profiles.isEmpty) {
-        return const Center(child: CircularProgressIndicator());
-      }
       if (state.error != null && state.profiles.isEmpty) {
         return AppErrorView(
           title: 'Couldn’t load profiles',
           message: state.error ?? 'Please check your connection and try again.',
           onRetry: _refresh,
         );
+      }
+      if (!state.hasLoaded || (state.isLoading && state.profiles.isEmpty)) {
+        return const Center(child: CircularProgressIndicator());
       }
       if (state.profiles.isEmpty) {
         return _buildEmptyState(context);
@@ -337,7 +337,16 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
                     child: ListView(
                       controller: _scrollController,
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 104),
+                      padding: EdgeInsets.fromLTRB(
+                        (MediaQuery.sizeOf(context).width * .04)
+                            .clamp(16.0, 24.0)
+                            .toDouble(),
+                        12,
+                        (MediaQuery.sizeOf(context).width * .04)
+                            .clamp(16.0, 24.0)
+                            .toDouble(),
+                        104,
+                      ),
                       children: [
                         _ProfileHeader(profile: profile),
                         const SizedBox(height: 14),

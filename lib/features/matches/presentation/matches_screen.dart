@@ -22,6 +22,10 @@ class MatchesScreen extends ConsumerWidget {
       );
     }
 
+    final media = MediaQuery.of(context);
+    final horizontalPadding = (media.size.width * .045)
+        .clamp(12.0, 20.0)
+        .toDouble();
     final matches = ref.watch(matchesProvider(uid));
     return matches.when(
       skipLoadingOnReload: true,
@@ -43,7 +47,12 @@ class MatchesScreen extends ConsumerWidget {
           onRefresh: () async => ref.invalidate(matchesProvider(uid)),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: EdgeInsets.fromLTRB(
+              horizontalPadding,
+              (media.size.height * .015).clamp(8.0, 12.0).toDouble(),
+              horizontalPadding,
+              24,
+            ),
             children: [
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),

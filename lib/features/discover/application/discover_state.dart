@@ -26,6 +26,7 @@ class DiscoverProfile {
 
 class DiscoverState {
   const DiscoverState({
+    this.hasLoaded = false,
     this.isLoading = false,
     this.isSwiping = false,
     this.error,
@@ -33,6 +34,7 @@ class DiscoverState {
     this.profiles = const [],
   });
 
+  final bool hasLoaded;
   final bool isLoading;
   final bool isSwiping;
   final String? error;
@@ -40,6 +42,7 @@ class DiscoverState {
   final List<DiscoverProfile> profiles;
 
   DiscoverState copyWith({
+    bool? hasLoaded,
     bool? isLoading,
     bool? isSwiping,
     String? error,
@@ -49,6 +52,7 @@ class DiscoverState {
     List<DiscoverProfile>? profiles,
   }) {
     return DiscoverState(
+      hasLoaded: hasLoaded ?? this.hasLoaded,
       isLoading: isLoading ?? this.isLoading,
       isSwiping: isSwiping ?? this.isSwiping,
       error: clearError ? null : (error ?? this.error),

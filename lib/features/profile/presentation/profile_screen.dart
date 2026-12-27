@@ -417,12 +417,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _buildEdit(BuildContext context, dynamic state) {
+    final media = MediaQuery.of(context);
+    final horizontalPadding = (media.size.width * .045)
+        .clamp(16.0, 24.0)
+        .toDouble();
     final notifier = ref.read(profileNotifierProvider.notifier);
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.symmetric(
+        horizontal: horizontalPadding,
+        vertical: (media.size.height * .025).clamp(16.0, 24.0).toDouble(),
+      ),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: BoxConstraints(
+            maxWidth: (media.size.width * .92).clamp(0.0, 520.0),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

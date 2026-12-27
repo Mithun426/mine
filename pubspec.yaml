@@ -71,6 +71,11 @@ flutter:
     - assets/icons/loading-placeholder.png
     - assets/icons/failed-placeholder.png
 
+  fonts:
+    - family: MinePlaywrite
+      fonts:
+        - asset: assets/font/PlaywriteGBJ-Regular.ttf
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
