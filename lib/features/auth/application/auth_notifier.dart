@@ -1,17 +1,15 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/firebase_providers.dart';
 import '../../../core/utils/pair_id.dart';
+import '../../../core/domain/repositories.dart';
 import 'auth_state.dart';
 
 class AuthNotifier extends Notifier<AuthState> {
   @override
   AuthState build() => const AuthState();
 
-  FirebaseAuth get _auth => ref.read(firebaseAuthProvider);
-  FirebaseFirestore get _firestore => ref.read(firebaseFirestoreProvider);
+  AuthRepository get _repository => ref.read(authRepositoryProvider);
 
   Future<void> login({required String email, required String password}) async {
     final errors = _validate(email: email, password: password);
@@ -19,12 +17,7 @@ class AuthNotifier extends Notifier<AuthState> {
       state = AuthState(fieldErrors: errors);
       return;
     }
-    await _run(
-      () => _auth.signInWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      ),
-    );
+    await _run(() => _repository.signIn(email: email, password: password));
   }
 
   Future<void> signUp({
@@ -43,26 +36,12 @@ class AuthNotifier extends Notifier<AuthState> {
       return;
     }
 
-    await _run(() async {
-      final credential = await _auth.createUserWithEmailAndPassword(
-        email: email.trim(),
-        password: password,
-      );
-      final uid = credential.user!.uid;
-      final batch = _firestore.batch();
-      batch.set(_firestore.collection('users_private').doc(uid), {
-        'email': email.trim(),
-        'dob': Timestamp.fromDate(dob!),
-      });
-      batch.set(_firestore.collection('profiles').doc(uid), {
-        'age': ageFromDob(dob),
-        'onboardingComplete': false,
-      });
-      await batch.commit();
-    });
+    await _run(
+      () => _repository.signUp(email: email, password: password, dob: dob!),
+    );
   }
 
-  Future<void> logout() => _auth.signOut();
+  Future<void> logout() => _repository.signOut();
 
   Map<String, String> _validate({
     required String email,
@@ -87,10 +66,8 @@ class AuthNotifier extends Notifier<AuthState> {
     try {
       await action();
       state = const AuthState();
-    } on FirebaseAuthException catch (e) {
-      state = AuthState(error: e.message ?? e.code);
-    } on FirebaseException catch (e) {
-      state = AuthState(error: e.message ?? e.code);
+    } on RepositoryException catch (e) {
+      state = AuthState(error: e.message);
     } catch (_) {
       state = const AuthState(error: 'Something went wrong');
     }

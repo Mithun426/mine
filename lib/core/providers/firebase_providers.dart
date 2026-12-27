@@ -1,21 +1,21 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-final firebaseAuthProvider = Provider<FirebaseAuth>(
-  (ref) => FirebaseAuth.instance,
+import '../di/service_locator.dart';
+import '../domain/repositories.dart';
+
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => getIt<AuthRepository>(),
+);
+final profileRepositoryProvider = Provider<ProfileRepository>(
+  (ref) => getIt<ProfileRepository>(),
+);
+final discoverRepositoryProvider = Provider<DiscoverRepository>(
+  (ref) => getIt<DiscoverRepository>(),
+);
+final matchRepositoryProvider = Provider<MatchRepository>(
+  (ref) => getIt<MatchRepository>(),
 );
 
-final firebaseFirestoreProvider = Provider<FirebaseFirestore>(
-  (ref) => FirebaseFirestore.instance,
+final authStateChangesProvider = StreamProvider<String?>(
+  (ref) => ref.watch(authRepositoryProvider).watchUserId(),
 );
-
-final authStateChangesProvider = StreamProvider<User?>((ref) async* {
-  final auth = ref.watch(firebaseAuthProvider);
-  await for (final user in auth.authStateChanges()) {
-    if (user != null) {
-      await user.getIdToken();
-    }
-    yield user;
-  }
-});

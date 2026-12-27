@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import '../../../core/providers/firebase_providers.dart';
 import '../application/matches_provider.dart';
 
 class MatchesScreen extends ConsumerStatefulWidget {
@@ -27,7 +26,7 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
     final action = accept ? acceptMatchRequest : declineMatchRequest;
     // Save while the card is animating.
     final save = action(
-      firestore: ref.read(firebaseFirestoreProvider),
+      ref: ref,
       uid: widget.uid,
       actorUid: request.actorUid,
     ).then((_) => true, onError: (Object _) => false);
@@ -308,10 +307,11 @@ class _PendingRequestCardState extends State<_PendingRequestCard>
 
     // Slide and fade out, then close the gap.
     return SizeTransition(
-      sizeFactor: Tween<double>(begin: 1, end: 0).animate(
-        _part(start == 0 ? 0.35 : 0.75, 1, Curves.easeInOutCubic),
-      ),
-      axisAlignment: -1,
+      sizeFactor: Tween<double>(
+        begin: 1,
+        end: 0,
+      ).animate(_part(start == 0 ? 0.35 : 0.75, 1, Curves.easeInOutCubic)),
+      alignment: Alignment.topCenter,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: SlideTransition(
@@ -320,8 +320,10 @@ class _PendingRequestCardState extends State<_PendingRequestCard>
             end: Offset(accept ? 1.1 : -1.1, 0),
           ).animate(_part(start, start == 0 ? 0.7 : 0.9, Curves.easeInCubic)),
           child: FadeTransition(
-            opacity: Tween<double>(begin: 1, end: 0)
-                .animate(_part(start, start == 0 ? 0.7 : 0.9, Curves.easeIn)),
+            opacity: Tween<double>(
+              begin: 1,
+              end: 0,
+            ).animate(_part(start, start == 0 ? 0.7 : 0.9, Curves.easeIn)),
             child: RepaintBoundary(child: card),
           ),
         ),

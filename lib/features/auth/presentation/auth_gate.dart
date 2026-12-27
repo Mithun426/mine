@@ -19,9 +19,9 @@ class AuthGate extends ConsumerWidget {
       loading: () =>
           const Scaffold(body: Center(child: CircularProgressIndicator())),
       error: (error, _) => Scaffold(body: Center(child: Text('$error'))),
-      data: (user) {
-        if (user == null) return const AuthScreen();
-        return _AuthenticatedShell(uid: user.uid);
+      data: (uid) {
+        if (uid == null) return const AuthScreen();
+        return _AuthenticatedShell(uid: uid);
       },
     );
   }

@@ -1,10 +1,11 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/providers/firebase_providers.dart';
+import '../../../core/domain/repositories.dart';
 
 class ProfileSetupScreen extends ConsumerStatefulWidget {
   const ProfileSetupScreen({
@@ -17,8 +18,7 @@ class ProfileSetupScreen extends ConsumerStatefulWidget {
   final VoidCallback onCompleted;
 
   @override
-  ConsumerState<ProfileSetupScreen> createState() =>
-      _ProfileSetupScreenState();
+  ConsumerState<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
 }
 
 class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
@@ -60,30 +60,24 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   }
 
   Future<void> _loadDraft() async {
-    final firestore = ref.read(firebaseFirestoreProvider);
-    final snapshot =
-        await firestore.collection('profiles').doc(widget.uid).get();
-    final data = snapshot.data();
-    if (data != null) {
-      _name.text = data['fullName']?.toString() ?? '';
-      _city.text = data['city']?.toString() ?? '';
-      _bio.text = data['bio']?.toString() ?? '';
-      _gender = data['gender']?.toString() ?? '';
-      _lookingFor = data['lookingFor']?.toString() ?? '';
+    try {
+      final profile = await ref
+          .read(profileRepositoryProvider)
+          .load(widget.uid);
+      _name.text = profile.fullName;
+      _city.text = profile.city;
+      _bio.text = profile.bio;
+      _gender = profile.gender;
+      _lookingFor = profile.lookingFor;
       _selectedInterests
         ..clear()
-        ..addAll(
-          (data['interests'] as List<dynamic>? ?? const [])
-              .map((value) => value.toString()),
-        );
+        ..addAll(profile.interests);
       _existingUrls
         ..clear()
-        ..addAll(
-          (data['photoUrls'] as List<dynamic>? ?? const [])
-              .map((value) => value.toString())
-              .where((value) => value.isNotEmpty),
-        );
-      _step = data['onboardingStep'] == 2 ? 1 : 0;
+        ..addAll(profile.photoUrls);
+      _step = profile.onboardingStep == 2 ? 1 : 0;
+    } on RepositoryException catch (error) {
+      _error = error.message;
     }
     if (mounted) setState(() => _loading = false);
   }
@@ -93,8 +87,10 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
         _gender.isEmpty ||
         _city.text.trim().isEmpty ||
         _lookingFor.isEmpty) {
-      setState(() => _error =
-          'Name, gender, city, and who you are interested in are required.');
+      setState(
+        () => _error =
+            'Name, gender, city, and who you are interested in are required.',
+      );
       return;
     }
     setState(() {
@@ -102,28 +98,20 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       _error = null;
     });
     try {
-      await ref.read(firebaseFirestoreProvider).collection('profiles').doc(
-            widget.uid,
-          ).set({
-        'fullName': _name.text.trim(),
-        'gender': _gender,
-        'city': _city.text.trim(),
-        'bio': _bio.text.trim(),
-        'interests': _selectedInterests.toList(),
-        'lookingFor': _lookingFor,
-        'onboardingComplete': false,
-        'onboardingStep': 2,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      await ref.read(firebaseFirestoreProvider).collection('users').doc(
-            widget.uid,
-          ).set({
-        'onboardingComplete': false,
-        'onboardingStep': 2,
-      }, SetOptions(merge: true));
+      await ref
+          .read(profileRepositoryProvider)
+          .saveDraft(
+            uid: widget.uid,
+            fullName: _name.text,
+            gender: _gender,
+            city: _city.text,
+            bio: _bio.text,
+            interests: _selectedInterests.toList(),
+            lookingFor: _lookingFor,
+          );
       if (mounted) setState(() => _step = 1);
-    } on FirebaseException catch (error) {
-      setState(() => _error = error.message ?? error.code);
+    } on RepositoryException catch (error) {
+      setState(() => _error = error.message);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -153,46 +141,26 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       _error = null;
     });
     try {
-      final uploadedUrls = <String>[];
+      final newPhotos = <Uint8List>[];
       for (var i = 0; i < _selectedImages.length; i++) {
-        final bytes = await _selectedImages[i].readAsBytes();
-        final ref = FirebaseStorage.instance.ref(
-          'profile_photos/${widget.uid}/${DateTime.now().millisecondsSinceEpoch}_$i.jpg',
-        );
-        await ref.putData(
-          bytes,
-          SettableMetadata(contentType: 'image/jpeg'),
-        );
-        uploadedUrls.add(await ref.getDownloadURL());
+        newPhotos.add(await _selectedImages[i].readAsBytes());
       }
-      final photoUrls = [..._existingUrls, ...uploadedUrls];
-      final firestore = ref.read(firebaseFirestoreProvider);
-      final batch = firestore.batch();
-      final profileRef = firestore.collection('profiles').doc(widget.uid);
-      final userRef = firestore.collection('users').doc(widget.uid);
-      batch.set(profileRef, {
-        'fullName': _name.text.trim(),
-        'gender': _gender,
-        'city': _city.text.trim(),
-        'bio': _bio.text.trim(),
-        'interests': _selectedInterests.toList(),
-        'lookingFor': _lookingFor,
-        'photoUrls': photoUrls,
-        'avatarUrl': photoUrls.first,
-        'avatarPlaceholder': '',
-        'onboardingComplete': true,
-        'onboardingStep': 2,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      batch.set(userRef, {
-        'onboardingComplete': true,
-        'onboardingStep': 2,
-        'profileSetupCompletedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      await batch.commit();
+      await ref
+          .read(profileRepositoryProvider)
+          .completeSetup(
+            uid: widget.uid,
+            fullName: _name.text,
+            gender: _gender,
+            city: _city.text,
+            bio: _bio.text,
+            interests: _selectedInterests.toList(),
+            lookingFor: _lookingFor,
+            existingPhotoUrls: _existingUrls,
+            newPhotos: newPhotos,
+          );
       widget.onCompleted();
-    } on FirebaseException catch (error) {
-      setState(() => _error = error.message ?? error.code);
+    } on RepositoryException catch (error) {
+      setState(() => _error = error.message);
     } catch (_) {
       setState(() => _error = 'Could not complete profile setup.');
     } finally {
@@ -212,17 +180,16 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            LinearProgressIndicator(
-              value: _step == 0 ? 0.5 : 1,
-              minHeight: 4,
-            ),
+            LinearProgressIndicator(value: _step == 0 ? 0.5 : 1, minHeight: 4),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 520),
-                    child: _step == 0 ? _buildDetailsStep() : _buildPhotosStep(),
+                    child: _step == 0
+                        ? _buildDetailsStep()
+                        : _buildPhotosStep(),
                   ),
                 ),
               ),
@@ -237,8 +204,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('About you',
-            style: Theme.of(context).textTheme.headlineSmall),
+        Text('About you', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 20),
         TextField(
           controller: _name,
@@ -249,7 +215,9 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           initialValue: _gender.isEmpty ? null : _gender,
           decoration: const InputDecoration(labelText: 'Gender'),
           items: const ['Female', 'Male', 'Non-binary', 'Other']
-              .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+              .map(
+                (value) => DropdownMenuItem(value: value, child: Text(value)),
+              )
               .toList(),
           onChanged: (value) => setState(() => _gender = value ?? ''),
         ),
@@ -265,44 +233,47 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           decoration: const InputDecoration(labelText: 'About me'),
         ),
         const SizedBox(height: 16),
-        Text('Interested in',
-            style: Theme.of(context).textTheme.titleMedium),
+        Text('Interested in', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           children: ['Women', 'Men', 'Everyone']
-              .map((value) => ChoiceChip(
-                    label: Text(value),
-                    selected: _lookingFor == value,
-                    onSelected: (_) => setState(() => _lookingFor = value),
-                  ))
+              .map(
+                (value) => ChoiceChip(
+                  label: Text(value),
+                  selected: _lookingFor == value,
+                  onSelected: (_) => setState(() => _lookingFor = value),
+                ),
+              )
               .toList(),
         ),
         const SizedBox(height: 16),
-        Text('My interests',
-            style: Theme.of(context).textTheme.titleMedium),
+        Text('My interests', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           children: _interests
-              .map((value) => FilterChip(
-                    label: Text(value),
-                    selected: _selectedInterests.contains(value),
-                    onSelected: (selected) => setState(() {
-                      if (selected) {
-                        _selectedInterests.add(value);
-                      } else {
-                        _selectedInterests.remove(value);
-                      }
-                    }),
-                  ))
+              .map(
+                (value) => FilterChip(
+                  label: Text(value),
+                  selected: _selectedInterests.contains(value),
+                  onSelected: (selected) => setState(() {
+                    if (selected) {
+                      _selectedInterests.add(value);
+                    } else {
+                      _selectedInterests.remove(value);
+                    }
+                  }),
+                ),
+              )
               .toList(),
         ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!,
-              style:
-                  TextStyle(color: Theme.of(context).colorScheme.error)),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
         ],
         const SizedBox(height: 24),
         FilledButton(
@@ -311,7 +282,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               ? const SizedBox(
                   height: 18,
                   width: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : const Text('Next'),
         ),
       ],
@@ -322,8 +294,10 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Choose your photos',
-            style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          'Choose your photos',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         const SizedBox(height: 8),
         const Text('Add at least one photo. You can select up to 6.'),
         const SizedBox(height: 16),
@@ -333,8 +307,7 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           label: const Text('Select photos'),
         ),
         const SizedBox(height: 16),
-        if (_existingUrls.isNotEmpty ||
-            _selectedImages.isNotEmpty)
+        if (_existingUrls.isNotEmpty || _selectedImages.isNotEmpty)
           GridView.count(
             crossAxisCount: 3,
             shrinkWrap: true,
@@ -342,34 +315,37 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
             children: [
-              ..._existingUrls.map((url) => ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.network(url, fit: BoxFit.cover),
-                  )),
-              ..._selectedImages.map((file) => FutureBuilder(
-                    future: file.readAsBytes(),
-                    builder: (context, snapshot) {
-                      if (!snapshot.hasData) {
-                        return const ColoredBox(
-                            color: Color(0x11000000),
-                            child: Center(child: CircularProgressIndicator()));
-                      }
-                      return ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.memory(
-                          snapshot.data!,
-                          fit: BoxFit.cover,
-                        ),
+              ..._existingUrls.map(
+                (url) => ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(url, fit: BoxFit.cover),
+                ),
+              ),
+              ..._selectedImages.map(
+                (file) => FutureBuilder(
+                  future: file.readAsBytes(),
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData) {
+                      return const ColoredBox(
+                        color: Color(0x11000000),
+                        child: Center(child: CircularProgressIndicator()),
                       );
-                    },
-                  )),
+                    }
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.memory(snapshot.data!, fit: BoxFit.cover),
+                    );
+                  },
+                ),
+              ),
             ],
           ),
         if (_error != null) ...[
           const SizedBox(height: 12),
-          Text(_error!,
-              style:
-                  TextStyle(color: Theme.of(context).colorScheme.error)),
+          Text(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
         ],
         const SizedBox(height: 24),
         FilledButton(
@@ -378,7 +354,8 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               ? const SizedBox(
                   height: 18,
                   width: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : const Text('Set up profile'),
         ),
         TextButton(

@@ -46,3 +46,43 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+key.properties
+local.properties
+**/local.properties
+google-services.json
+**/google-services.json
+GoogleService-Info.plist
+**/GoogleService-Info.plist
+serviceAccountKey.json
+**/serviceAccountKey.json
+firebase-adminsdk*.json
+**/*credentials*.json
+**/*secret*.json
+
+# Firebase and deployment artifacts
+.firebaserc
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+database-debug.log*
+ui-debug.log*
+
+# OS/editor metadata
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
+
+# Crash and diagnostic logs
+hs_err_pid*.log
+*.log

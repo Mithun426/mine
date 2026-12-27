@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mine/core/providers/firebase_providers.dart';
@@ -10,14 +9,14 @@ void main() {
       ProviderScope(
         overrides: [
           authStateChangesProvider.overrideWith(
-            (ref) => Stream<User?>.value(null),
+            (ref) => Stream<String?>.value(null),
           ),
         ],
         child: const MineApp(),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.text('Login'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
   });
 }
