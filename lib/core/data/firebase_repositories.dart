@@ -275,6 +275,7 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
               interests: (data['interests'] as List<dynamic>? ?? const [])
                   .map((value) => value.toString())
                   .toList(),
+              lookingFor: data['lookingFor']?.toString() ?? '',
               avatarUrl: data['avatarUrl']?.toString() ?? '',
               photoUrls: (data['photoUrls'] as List<dynamic>? ?? const [])
                   .map((value) => value.toString())

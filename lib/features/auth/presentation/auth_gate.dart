@@ -55,7 +55,7 @@ class _AuthenticatedShellState extends ConsumerState<_AuthenticatedShell> {
             uid: widget.uid,
             onCompleted: () {
               ref.invalidate(profileCompleteProvider(widget.uid));
-              setState(() => _index = 0);
+              setState(() => _index = 2);
             },
           );
         }
@@ -93,7 +93,7 @@ class _AuthenticatedShellState extends ConsumerState<_AuthenticatedShell> {
                 uid: widget.uid,
                 onCompleted: () {
                   ref.invalidate(profileCompleteProvider(widget.uid));
-                  setState(() => _index = 0);
+                  setState(() => _index = 2);
                 },
               ),
             ],

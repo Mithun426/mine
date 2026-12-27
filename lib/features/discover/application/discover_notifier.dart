@@ -22,6 +22,7 @@ class DiscoverNotifier extends Notifier<DiscoverState> {
               city: profile.city,
               bio: profile.bio,
               interests: profile.interests,
+              lookingFor: profile.lookingFor,
               avatarUrl: profile.avatarUrl,
               photoUrls: profile.photoUrls,
               avatarPlaceholder: profile.avatarPlaceholder,

@@ -59,14 +59,22 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
         );
 
     _fly = part(0, 0.55, Curves.easeInOutCubic);
-    _pop = Tween<double>(begin: 1, end: 2.1)
-        .animate(part(0.15, 0.75, Curves.easeOutBack));
-    _badgeOpacity =
-        Tween<double>(begin: 1, end: 0).animate(part(0.78, 1, Curves.easeIn));
-    _cardOpacity = Tween<double>(begin: 1, end: 0)
-        .animate(part(0.25, 0.8, Curves.easeInOut));
-    _cardScale = Tween<double>(begin: 1, end: 0.92)
-        .animate(part(0.25, 0.8, Curves.easeInOut));
+    _pop = Tween<double>(
+      begin: 1,
+      end: 2.1,
+    ).animate(part(0.15, 0.75, Curves.easeOutBack));
+    _badgeOpacity = Tween<double>(
+      begin: 1,
+      end: 0,
+    ).animate(part(0.78, 1, Curves.easeIn));
+    _cardOpacity = Tween<double>(
+      begin: 1,
+      end: 0,
+    ).animate(part(0.25, 0.8, Curves.easeInOut));
+    _cardScale = Tween<double>(
+      begin: 1,
+      end: 0.92,
+    ).animate(part(0.25, 0.8, Curves.easeInOut));
     _rise = CurvedAnimation(parent: _enter, curve: Curves.easeOutCubic);
 
     _scrollController.addListener(_updateAppBarTitle);
@@ -118,8 +126,9 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
 
     final list = ref.read(discoverNotifierProvider).profiles;
     final next = list[(_profileIndex + 1) % list.length];
-    final url =
-        next.photoUrls.isNotEmpty ? next.photoUrls.first : next.avatarUrl;
+    final url = next.photoUrls.isNotEmpty
+        ? next.photoUrls.first
+        : next.avatarUrl;
     if (url.isNotEmpty) {
       precacheImage(NetworkImage(url), context, onError: (_, _) {});
     }
@@ -226,9 +235,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
                       children: [
                         _ProfileHeader(profile: profile),
                         const SizedBox(height: 14),
-                        _ProfileImage(
-                          profile: profile,
-                        ),
+                        _ProfileImage(profile: profile),
                         if (profile.bio.isNotEmpty) ...[
                           const SizedBox(height: 14),
                           _BioCard(bio: profile.bio),
@@ -333,6 +340,12 @@ class _ProfileHeader extends StatelessWidget {
 
   final DiscoverProfile profile;
 
+  static const _lookingForIcons = <String, IconData>{
+    'Women': Icons.female,
+    'Men': Icons.male,
+    'Everyone': Icons.groups,
+  };
+
   @override
   Widget build(BuildContext context) {
     final firstName = profile.fullName.trim().split(RegExp(r'\s+')).first;
@@ -366,6 +379,26 @@ class _ProfileHeader extends StatelessWidget {
                 Text(
                   profile.city,
                   style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              if (profile.lookingFor.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _lookingForIcons[profile.lookingFor] ?? Icons.groups,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Interested in ${profile.lookingFor}',
+                        style: Theme.of(context).textTheme.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           ),
@@ -452,7 +485,14 @@ class _BioCard extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(bio, style: Theme.of(context).textTheme.bodyLarge),
+      child: Text(
+        bio,
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+          height: 1.45,
+          letterSpacing: 0.1,
+        ),
+      ),
     );
   }
 }
@@ -461,6 +501,17 @@ class _InterestsCard extends StatelessWidget {
   const _InterestsCard({required this.interests});
 
   final List<String> interests;
+
+  static const _interestIcons = <String, IconData>{
+    'Music': Icons.music_note,
+    'Travel': Icons.flight,
+    'Sports': Icons.sports_soccer,
+    'Movies': Icons.movie,
+    'Reading': Icons.menu_book,
+    'Cooking': Icons.restaurant,
+    'Fitness': Icons.fitness_center,
+    'Spirituality': Icons.self_improvement,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -488,8 +539,21 @@ class _InterestsCard extends StatelessWidget {
             runSpacing: 8,
             children: interests
                 .map(
-                  (interest) =>
-                      Chip(label: Text(interest), side: BorderSide.none),
+                  (interest) => Chip(
+                    avatar: Icon(
+                      _interestIcons[interest] ?? Icons.favorite,
+                      size: 18,
+                    ),
+                    label: Text(
+                      interest,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    side: BorderSide.none,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
+                  ),
                 )
                 .toList(),
           ),

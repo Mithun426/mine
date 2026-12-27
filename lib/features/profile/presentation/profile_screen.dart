@@ -35,6 +35,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     'Spirituality',
   ];
 
+  static const _interestIcons = <String, IconData>{
+    'Music': Icons.music_note,
+    'Travel': Icons.flight,
+    'Sports': Icons.sports_soccer,
+    'Movies': Icons.movie,
+    'Reading': Icons.menu_book,
+    'Cooking': Icons.restaurant,
+    'Fitness': Icons.fitness_center,
+    'Spirituality': Icons.self_improvement,
+  };
+  static const _lookingForIcons = <String, IconData>{
+    'Women': Icons.female,
+    'Men': Icons.male,
+    'Everyone': Icons.groups,
+  };
+
   @override
   void initState() {
     super.initState();
@@ -266,9 +282,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 children: ['Women', 'Men', 'Everyone']
                     .map(
                       (value) => ChoiceChip(
-                        label: Text(value),
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(_lookingForIcons[value], size: 18),
+                            const SizedBox(width: 6),
+                            Text(value),
+                          ],
+                        ),
                         selected: _lookingFor == value,
                         onSelected: (_) => setState(() => _lookingFor = value),
+                        showCheckmark: false,
                       ),
                     )
                     .toList(),
@@ -278,11 +302,30 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: _interestOptions
                     .map(
                       (value) => FilterChip(
-                        label: Text(value),
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(_interestIcons[value], size: 18),
+                            const SizedBox(width: 6),
+                            Text(value),
+                          ],
+                        ),
                         selected: _interests.contains(value),
+                        showCheckmark: false,
+                        side: BorderSide(
+                          color: _interests.contains(value)
+                              ? Theme.of(context).colorScheme.primary
+                              : Theme.of(context).colorScheme.outlineVariant,
+                          width: _interests.contains(value) ? 2 : 1,
+                        ),
+                        selectedColor: Theme.of(context)
+                            .colorScheme
+                            .primaryContainer,
+                        backgroundColor: Theme.of(context).colorScheme.surface,
                         onSelected: (selected) => setState(() {
                           if (selected) {
                             _interests.add(value);

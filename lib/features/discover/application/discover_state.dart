@@ -6,6 +6,7 @@ class DiscoverProfile {
     required this.city,
     required this.bio,
     required this.interests,
+    required this.lookingFor,
     required this.avatarUrl,
     required this.photoUrls,
     required this.avatarPlaceholder,
@@ -17,6 +18,7 @@ class DiscoverProfile {
   final String city;
   final String bio;
   final List<String> interests;
+  final String lookingFor;
   final String avatarUrl;
   final List<String> photoUrls;
   final String avatarPlaceholder;

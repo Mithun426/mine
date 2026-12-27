@@ -25,6 +25,21 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
   final _name = TextEditingController();
   final _city = TextEditingController();
   final _bio = TextEditingController();
+  static const _lookingForIcons = <String, IconData>{
+    'Women': Icons.female,
+    'Men': Icons.male,
+    'Everyone': Icons.groups,
+  };
+  static const _interestIcons = <String, IconData>{
+    'Music': Icons.music_note,
+    'Travel': Icons.flight,
+    'Sports': Icons.sports_soccer,
+    'Movies': Icons.movie,
+    'Reading': Icons.menu_book,
+    'Cooking': Icons.restaurant,
+    'Fitness': Icons.fitness_center,
+    'Spirituality': Icons.self_improvement,
+  };
   final List<String> _interests = const [
     'Music',
     'Travel',
@@ -240,9 +255,17 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           children: ['Women', 'Men', 'Everyone']
               .map(
                 (value) => ChoiceChip(
-                  label: Text(value),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(_lookingForIcons[value], size: 18),
+                      const SizedBox(width: 6),
+                      Text(value),
+                    ],
+                  ),
                   selected: _lookingFor == value,
                   onSelected: (_) => setState(() => _lookingFor = value),
+                  showCheckmark: false,
                 ),
               )
               .toList(),
@@ -255,8 +278,16 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
           children: _interests
               .map(
                 (value) => FilterChip(
-                  label: Text(value),
+                  label: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(_interestIcons[value], size: 18),
+                      const SizedBox(width: 6),
+                      Text(value),
+                    ],
+                  ),
                   selected: _selectedInterests.contains(value),
+                  showCheckmark: false,
                   onSelected: (selected) => setState(() {
                     if (selected) {
                       _selectedInterests.add(value);
