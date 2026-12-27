@@ -112,7 +112,10 @@ class _MatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final firstName = match.fullName.trim().split(RegExp(r'\s+')).first;
+    final trimmedName = match.fullName.trim();
+    final firstName = trimmedName.isEmpty
+        ? ''
+        : trimmedName.split(RegExp(r'\s+')).first;
     final matchedDate = match.matchedAt == null
         ? 'Date unavailable'
         : DateFormat.yMMMd().format(match.matchedAt!);

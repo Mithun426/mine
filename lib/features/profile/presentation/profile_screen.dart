@@ -442,7 +442,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               const SizedBox(height: 16),
               TextField(
                 controller: _fullName,
-                decoration: const InputDecoration(labelText: 'First name'),
+                decoration: const InputDecoration(labelText: 'Full name'),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
