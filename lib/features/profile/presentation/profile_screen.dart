@@ -57,9 +57,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    Future<void>(
-      () => ref.read(profileNotifierProvider.notifier).load(widget.uid),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(profileNotifierProvider.notifier).load(widget.uid);
+    });
+  }
+
+  @override
+  void didUpdateWidget(ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.uid != widget.uid) {
+      _hydrated = false;
+      _editing = false;
+      _fullName.clear();
+      _city.clear();
+      _bio.clear();
+      _gender = '';
+      _lookingFor = '';
+      _interests.clear();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(profileNotifierProvider.notifier).load(widget.uid);
+      });
+    }
   }
 
   @override
@@ -71,7 +91,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   void _hydrate(dynamic state) {
-    if (_hydrated || !state.loaded) return;
+    if (_hydrated || !state.loaded || state.uid != widget.uid) return;
     _hydrated = true;
     _fullName.text = state.fullName as String;
     _city.text = state.city as String;
@@ -86,7 +106,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(profileNotifierProvider);
-    if (!_hydrated && state.loaded) {
+    if (!_hydrated && state.loaded && state.uid == widget.uid) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() => _hydrate(state));
       });
@@ -240,7 +260,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           child: SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () => ref.read(authNotifierProvider.notifier).logout(),
+              onPressed: () => _confirmLogout(context, ref),
               icon: const Icon(Icons.logout),
               label: const Text('Logout'),
               style: OutlinedButton.styleFrom(
@@ -255,6 +275,82 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       ],
     );
+  }
+
+  Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        final scheme = Theme.of(dialogContext).colorScheme;
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.logout_rounded,
+                    color: scheme.error,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Log out?',
+                  style: Theme.of(dialogContext).textTheme.titleLarge
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'You’ll need to sign in again to continue.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(dialogContext).textTheme.bodyMedium
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(false),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: scheme.error,
+                          foregroundColor: scheme.onError,
+                        ),
+                        onPressed: () => Navigator.of(dialogContext).pop(true),
+                        child: const Text('Log out'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (confirmed == true) {
+      await ref.read(authNotifierProvider.notifier).logout();
+    }
   }
 
   Widget _menuTile(

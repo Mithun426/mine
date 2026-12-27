@@ -41,6 +41,7 @@ class _AuthenticatedShell extends ConsumerStatefulWidget {
 
 class _AuthenticatedShellState extends ConsumerState<_AuthenticatedShell> {
   int _index = 0;
+  int _profileViewKey = 0;
   String? _discoverTitle;
   bool? _lastConnected;
   ProviderSubscription<AsyncValue<bool>>? _connectivitySubscription;
@@ -61,12 +62,6 @@ class _AuthenticatedShellState extends ConsumerState<_AuthenticatedShell> {
         if (messenger == null) return;
         if (connected) {
           messenger.hideCurrentSnackBar();
-          messenger.showSnackBar(
-            const SnackBar(
-              content: Text('Back online'),
-              duration: Duration(seconds: 2),
-            ),
-          );
           return;
         }
         messenger.hideCurrentSnackBar();
@@ -150,6 +145,7 @@ class _AuthenticatedShellState extends ConsumerState<_AuthenticatedShell> {
                 ),
                 MatchesScreen(uid: widget.uid),
                 ProfileScreen(
+                  key: ValueKey(_profileViewKey),
                   uid: widget.uid,
                   onCompleted: () {
                     ref.invalidate(profileCompleteProvider(widget.uid));
@@ -163,6 +159,7 @@ class _AuthenticatedShellState extends ConsumerState<_AuthenticatedShell> {
               height: 72,
               elevation: 0,
               onDestinationSelected: (index) => setState(() {
+                _profileViewKey++;
                 _index = index;
                 if (index != 0) _discoverTitle = null;
               }),

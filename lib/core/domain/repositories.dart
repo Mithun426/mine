@@ -69,7 +69,4 @@ abstract interface class DiscoverRepository {
 
 abstract interface class MatchRepository {
   Stream<List<MatchProfileEntity>> watchMatches(String uid);
-  Stream<List<PendingMatchRequestEntity>> watchRequests(String uid);
-  Future<void> acceptRequest({required String uid, required String actorUid});
-  Future<void> declineRequest({required String uid, required String actorUid});
 }

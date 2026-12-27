@@ -298,39 +298,48 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
     required String decision,
   }) async {
     try {
-      final swipeRef = _firestore
+      final mySwipeRef = _firestore
           .collection('swipes')
           .doc(swipeDocId(actorUid, targetUid));
-      final reverseRef = _firestore
+      final otherSwipeRef = _firestore
           .collection('swipes')
           .doc(swipeDocId(targetUid, actorUid));
-      await swipeRef.set({
-        'actorId': actorUid,
-        'targetId': targetUid,
-        'decision': decision,
-        'action': decision,
-        'accept': decision == 'accept',
-        'createdAt': FieldValue.serverTimestamp(),
+      final matchRef = _firestore
+          .collection('matches')
+          .doc(sortedPairId(actorUid, targetUid));
+
+      await _firestore.runTransaction((transaction) async {
+        final mySwipe = await transaction.get(mySwipeRef);
+        final otherSwipe = await transaction.get(otherSwipeRef);
+        final existingMatch = await transaction.get(matchRef);
+
+        final finalDecision = mySwipe.exists
+            ? (mySwipe.data()?['decision'] as String? ?? decision)
+            : decision;
+
+        if (!mySwipe.exists) {
+          transaction.set(mySwipeRef, {
+            'actorId': actorUid,
+            'targetId': targetUid,
+            'decision': finalDecision,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+
+        final otherAccepted =
+            otherSwipe.exists &&
+            otherSwipe.data()?['decision'] == 'accept';
+
+        if (finalDecision == 'accept' &&
+            otherAccepted &&
+            !existingMatch.exists) {
+          final users = [actorUid, targetUid]..sort();
+          transaction.set(matchRef, {
+            'users': users,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
       });
-
-      if (decision == 'decline') {
-        await _firestore
-            .collection('matches')
-            .doc(sortedPairId(actorUid, targetUid))
-            .delete();
-        return;
-      }
-
-      final reverse = await reverseRef.get();
-      if (reverse.exists && reverse.data()?['decision'] == 'accept') {
-        await _firestore
-            .collection('matches')
-            .doc(sortedPairId(actorUid, targetUid))
-            .set({
-              'members': [actorUid, targetUid]..sort(),
-              'createdAt': FieldValue.serverTimestamp(),
-            });
-      }
     } catch (error) {
       throw _repositoryError(error);
     }
@@ -345,16 +354,16 @@ class FirebaseMatchRepository implements MatchRepository {
     await for (final snapshot
         in _firestore
             .collection('matches')
-            .where('members', arrayContains: uid)
+            .where('users', arrayContains: uid)
             .snapshots()) {
       final matches = <MatchProfileEntity>[];
       for (final matchDoc in snapshot.docs) {
         final data = matchDoc.data();
-        final members = (data['members'] as List<dynamic>? ?? const [])
+        final users = (data['users'] as List<dynamic>? ?? const [])
             .map((value) => value.toString())
             .toList();
-        final otherUid = members.firstWhere(
-          (member) => member != uid,
+        final otherUid = users.firstWhere(
+          (user) => user != uid,
           orElse: () => '',
         );
         if (otherUid.isEmpty) continue;
@@ -394,106 +403,6 @@ class FirebaseMatchRepository implements MatchRepository {
         return bDate.compareTo(aDate);
       });
       yield matches;
-    }
-  }
-
-  @override
-  Stream<List<PendingMatchRequestEntity>> watchRequests(String uid) async* {
-    await for (final snapshot
-        in _firestore
-            .collection('swipes')
-            .where('targetId', isEqualTo: uid)
-            .snapshots()) {
-      final requests = <PendingMatchRequestEntity>[];
-      for (final swipeDoc in snapshot.docs) {
-        final swipe = swipeDoc.data();
-        if (swipe['decision'] != 'accept') continue;
-        final actorUid = swipe['actorId']?.toString() ?? '';
-        if (actorUid.isEmpty) continue;
-        final reverse = await _firestore
-            .collection('swipes')
-            .doc(swipeDocId(uid, actorUid))
-            .get();
-        if (reverse.exists) continue;
-        final profile = await _firestore
-            .collection('profiles')
-            .doc(actorUid)
-            .get();
-        final data = profile.data();
-        if (data == null) continue;
-        final age = data['age'];
-        requests.add(
-          PendingMatchRequestEntity(
-            actorUid: actorUid,
-            fullName: data['fullName']?.toString() ?? '',
-            age: age is num ? age.toInt() : null,
-            city: data['city']?.toString() ?? '',
-            avatarUrl: data['avatarUrl']?.toString() ?? '',
-          ),
-        );
-      }
-      yield requests;
-    }
-  }
-
-  @override
-  Future<void> acceptRequest({
-    required String uid,
-    required String actorUid,
-  }) async {
-    try {
-      final incoming = _firestore
-          .collection('swipes')
-          .doc(swipeDocId(actorUid, uid));
-      final outgoing = _firestore
-          .collection('swipes')
-          .doc(swipeDocId(uid, actorUid));
-      await _firestore.runTransaction((transaction) async {
-        final incomingDoc = await transaction.get(incoming);
-        if (!incomingDoc.exists ||
-            incomingDoc.data()?['decision'] != 'accept') {
-          return;
-        }
-        transaction.set(outgoing, {
-          'actorId': uid,
-          'targetId': actorUid,
-          'decision': 'accept',
-          'action': 'accept',
-          'accept': true,
-          'createdAt': FieldValue.serverTimestamp(),
-        });
-        transaction.set(
-          _firestore.collection('matches').doc(sortedPairId(uid, actorUid)),
-          {
-            'members': [uid, actorUid]..sort(),
-            'createdAt': FieldValue.serverTimestamp(),
-          },
-        );
-      });
-    } catch (error) {
-      throw _repositoryError(error);
-    }
-  }
-
-  @override
-  Future<void> declineRequest({
-    required String uid,
-    required String actorUid,
-  }) async {
-    try {
-      await _firestore.collection('swipes').doc(swipeDocId(uid, actorUid)).set({
-        'actorId': uid,
-        'targetId': actorUid,
-        'decision': 'decline',
-        'action': 'decline',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-      await _firestore
-          .collection('matches')
-          .doc(sortedPairId(uid, actorUid))
-          .delete();
-    } catch (error) {
-      throw _repositoryError(error);
     }
   }
 }

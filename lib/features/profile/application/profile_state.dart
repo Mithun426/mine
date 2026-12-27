@@ -1,5 +1,6 @@
 class ProfileState {
   const ProfileState({
+    this.uid,
     this.isLoading = false,
     this.isSaving = false,
     this.loaded = false,
@@ -17,6 +18,7 @@ class ProfileState {
     this.age,
   });
 
+  final String? uid;
   final bool isLoading;
   final bool isSaving;
   final bool loaded;
@@ -34,6 +36,7 @@ class ProfileState {
   final int? age;
 
   ProfileState copyWith({
+    String? uid,
     bool? isLoading,
     bool? isSaving,
     bool? loaded,
@@ -52,6 +55,7 @@ class ProfileState {
     int? age,
   }) {
     return ProfileState(
+      uid: uid ?? this.uid,
       isLoading: isLoading ?? this.isLoading,
       isSaving: isSaving ?? this.isSaving,
       loaded: loaded ?? this.loaded,

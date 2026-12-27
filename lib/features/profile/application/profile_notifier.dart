@@ -5,16 +5,21 @@ import '../../../core/domain/repositories.dart';
 import 'profile_state.dart';
 
 class ProfileNotifier extends Notifier<ProfileState> {
+  String? _activeUid;
+
   @override
   ProfileState build() => const ProfileState();
 
   ProfileRepository get _repository => ref.read(profileRepositoryProvider);
 
   Future<void> load(String uid) async {
-    state = const ProfileState(isLoading: true);
+    _activeUid = uid;
+    state = ProfileState(uid: uid, isLoading: true);
     try {
       final profile = await _repository.load(uid);
+      if (_activeUid != uid) return;
       state = ProfileState(
+        uid: uid,
         loaded: true,
         fullName: profile.fullName,
         gender: profile.gender,
@@ -28,8 +33,10 @@ class ProfileNotifier extends Notifier<ProfileState> {
         age: profile.age,
       );
     } on RepositoryException catch (e) {
+      if (_activeUid != uid) return;
       state = ProfileState(error: e.message);
     } catch (_) {
+      if (_activeUid != uid) return;
       state = const ProfileState(error: 'Could not load profile');
     }
   }
@@ -68,6 +75,7 @@ class ProfileNotifier extends Notifier<ProfileState> {
         photoUrls: photoUrls ?? state.photoUrls,
       );
       state = state.copyWith(
+        uid: uid,
         isSaving: false,
         loaded: true,
         saved: true,
