@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "661548763650",
+    "project_id": "mini-dating-app-26c8d",
+    "storage_bucket": "mini-dating-app-26c8d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:661548763650:android:41e9f01f03c2982d1eb51b",
+        "android_client_info": {
+          "package_name": "com.example.mine"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAwrtPmWa8ib9c0nfnWXfGhc8OimWJKhHU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
