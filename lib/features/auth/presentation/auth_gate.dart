@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/connectivity/connectivity_provider.dart';
+import '../../../core/widgets/connectivity_banner.dart';
 import '../../../core/providers/firebase_providers.dart';
 import '../../discover/presentation/discover_screen.dart';
 import '../../matches/presentation/matches_screen.dart';
@@ -38,8 +40,57 @@ class _AuthenticatedShell extends ConsumerStatefulWidget {
 }
 
 class _AuthenticatedShellState extends ConsumerState<_AuthenticatedShell> {
-  int _index = 2;
+  int _index = 0;
   String? _discoverTitle;
+  bool? _lastConnected;
+  ProviderSubscription<AsyncValue<bool>>? _connectivitySubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _connectivitySubscription = ref.listenManual(connectivityProvider, (
+      previous,
+      next,
+    ) {
+      final connected = next.value;
+      if (connected == null || connected == _lastConnected) return;
+      _lastConnected = connected;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        if (messenger == null) return;
+        if (connected) {
+          messenger.hideCurrentSnackBar();
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Back online'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+          return;
+        }
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.wifi_off_rounded, color: Colors.white),
+                SizedBox(width: 10),
+                Text('You’re offline'),
+              ],
+            ),
+            duration: Duration(days: 1),
+          ),
+        );
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _connectivitySubscription?.close();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,72 +102,85 @@ class _AuthenticatedShellState extends ConsumerState<_AuthenticatedShell> {
           Scaffold(body: Center(child: Text('Could not load profile: $error'))),
       data: (profileComplete) {
         if (!profileComplete) {
-          return ProfileSetupScreen(
-            uid: widget.uid,
-            onCompleted: () {
-              ref.invalidate(profileCompleteProvider(widget.uid));
-              setState(() => _index = 2);
-            },
+          return ConnectivityBanner(
+            child: ProfileSetupScreen(
+              uid: widget.uid,
+              onCompleted: () {
+                ref.invalidate(profileCompleteProvider(widget.uid));
+                setState(() => _index = 0);
+              },
+            ),
           );
         }
-        return Scaffold(
-          appBar: AppBar(
-            title: _index == 0 && _discoverTitle != null
-                ? AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    transitionBuilder: (child, animation) {
-                      final offset = Tween<Offset>(
-                        begin: const Offset(0, 0.45),
-                        end: Offset.zero,
-                      ).animate(animation);
-                      return SlideTransition(
-                        position: offset,
-                        child: FadeTransition(opacity: animation, child: child),
-                      );
-                    },
-                    child: Text(_discoverTitle!, key: ValueKey(_discoverTitle)),
-                  )
-                : null,
-          ),
-          body: IndexedStack(
-            index: _index,
-            children: [
-              DiscoverScreen(
-                uid: widget.uid,
-                onTitleChanged: (title) {
-                  if (_discoverTitle == title) return;
-                  setState(() => _discoverTitle = title);
-                },
-              ),
-              MatchesScreen(uid: widget.uid),
-              ProfileScreen(
-                uid: widget.uid,
-                onCompleted: () {
-                  ref.invalidate(profileCompleteProvider(widget.uid));
-                  setState(() => _index = 2);
-                },
-              ),
-            ],
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _index,
-            height: 72,
-            elevation: 0,
-            onDestinationSelected: (index) => setState(() {
-              _index = index;
-              if (index != 0) _discoverTitle = null;
-            }),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.explore),
-                label: 'Discover',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.favorite),
-                label: 'Matches',
-              ),
-              NavigationDestination(icon: Icon(Icons.person), label: 'Profile'),
-            ],
+        return ConnectivityBanner(
+          child: Scaffold(
+            appBar: AppBar(
+              title: _index == 0 && _discoverTitle != null
+                  ? AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      transitionBuilder: (child, animation) {
+                        final offset = Tween<Offset>(
+                          begin: const Offset(0, 0.45),
+                          end: Offset.zero,
+                        ).animate(animation);
+                        return SlideTransition(
+                          position: offset,
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Text(
+                        _discoverTitle!,
+                        key: ValueKey(_discoverTitle),
+                      ),
+                    )
+                  : null,
+            ),
+            body: IndexedStack(
+              index: _index,
+              children: [
+                DiscoverScreen(
+                  uid: widget.uid,
+                  onTitleChanged: (title) {
+                    if (_discoverTitle == title) return;
+                    setState(() => _discoverTitle = title);
+                  },
+                ),
+                MatchesScreen(uid: widget.uid),
+                ProfileScreen(
+                  uid: widget.uid,
+                  onCompleted: () {
+                    ref.invalidate(profileCompleteProvider(widget.uid));
+                    setState(() => _index = 0);
+                  },
+                ),
+              ],
+            ),
+            bottomNavigationBar: NavigationBar(
+              selectedIndex: _index,
+              height: 72,
+              elevation: 0,
+              onDestinationSelected: (index) => setState(() {
+                _index = index;
+                if (index != 0) _discoverTitle = null;
+              }),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.explore),
+                  label: 'Discover',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.favorite),
+                  label: 'Matches',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person),
+                  label: 'Profile',
+                ),
+              ],
+            ),
           ),
         );
       },

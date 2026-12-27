@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -127,6 +128,11 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       if (mounted) setState(() => _step = 1);
     } on RepositoryException catch (error) {
       setState(() => _error = error.message);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Profile setup failed: ${error.message}')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -176,8 +182,18 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
       widget.onCompleted();
     } on RepositoryException catch (error) {
       setState(() => _error = error.message);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Couldn’t update profile: ${error.message}')),
+        );
+      }
     } catch (_) {
       setState(() => _error = 'Could not complete profile setup.');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Couldn’t upload profile photos.')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -349,7 +365,18 @@ class _ProfileSetupScreenState extends ConsumerState<ProfileSetupScreen> {
               ..._existingUrls.map(
                 (url) => ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.network(url, fit: BoxFit.cover),
+                  child: CachedNetworkImage(
+                    imageUrl: url,
+                    fit: BoxFit.cover,
+                    placeholder: (_, _) => Image.asset(
+                      'assets/icons/loading-placeholder.png',
+                      fit: BoxFit.cover,
+                    ),
+                    errorWidget: (_, _, _) => Image.asset(
+                      'assets/icons/failed-placeholder.png',
+                      fit: BoxFit.cover,
+                    ),
+                  ),
                 ),
               ),
               ..._selectedImages.map(

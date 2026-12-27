@@ -1,6 +1,9 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/connectivity/connectivity_provider.dart';
+import '../../../core/widgets/app_error_view.dart';
 import '../application/discover_notifier.dart';
 import '../application/discover_state.dart';
 
@@ -113,8 +116,24 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
     return box.localToGlobal(box.size.center(Offset.zero), ancestor: stack);
   }
 
+  void _showOffline() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('No internet connection. Reconnect and try again.'),
+        ),
+      );
+  }
+
   Future<void> _act(DiscoverProfile profile, String decision) async {
     if (_isActing) return;
+    final connected = await ref.read(connectivityProvider.future);
+    if (!mounted) return;
+    if (!connected) {
+      _showOffline();
+      return;
+    }
     final stack = _stackKey.currentContext!.findRenderObject()! as RenderBox;
 
     setState(() {
@@ -124,13 +143,27 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
       _to = stack.size.center(Offset.zero);
     });
 
-    final list = ref.read(discoverNotifierProvider).profiles;
-    final next = list[(_profileIndex + 1) % list.length];
-    final url = next.photoUrls.isNotEmpty
+    final remainingProfiles = ref
+        .read(discoverNotifierProvider)
+        .profiles
+        .where((item) => item.uid != profile.uid)
+        .toList();
+    final next = remainingProfiles.isEmpty
+        ? null
+        : remainingProfiles[_profileIndex < remainingProfiles.length
+              ? _profileIndex
+              : 0];
+    final url = next == null
+        ? ''
+        : next.photoUrls.isNotEmpty
         ? next.photoUrls.first
         : next.avatarUrl;
     if (url.isNotEmpty) {
-      precacheImage(NetworkImage(url), context, onError: (_, _) {});
+      precacheImage(
+        CachedNetworkImageProvider(url),
+        context,
+        onError: (_, _) {},
+      );
     }
 
     // Save in the background; the next card does not wait for it.
@@ -155,7 +188,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
     _enter.value = 0;
     _exit.reset();
     setState(() {
-      _currentUid = next.uid;
+      _currentUid = next?.uid;
       _acting = null;
       _flyingAction = null;
     });
@@ -175,28 +208,100 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
     }
   }
 
+  Widget _buildEmptyState(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 104,
+                    height: 104,
+                    decoration: BoxDecoration(
+                      color: colors.primaryContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.explore_off_rounded,
+                      size: 52,
+                      color: colors.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'You’re all caught up',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'There are no more profiles to discover right now.\nPull down to check again.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  OutlinedButton.icon(
+                    onPressed: _refresh,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Check again'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(connectivityProvider, (previous, next) {
+      if (next.value == false && previous?.value != false) _showOffline();
+    });
     final state = ref.watch(discoverNotifierProvider);
     final colors = Theme.of(context).colorScheme;
+    final connected = ref.watch(connectivityProvider).value;
+    if (connected == false && state.profiles.isEmpty) {
+      return const AppErrorView(
+        title: 'No internet connection',
+        message: 'Reconnect to the internet, then try again.',
+      );
+    }
 
     if (!_isActing) {
       if (state.isLoading && state.profiles.isEmpty) {
         return const Center(child: CircularProgressIndicator());
       }
       if (state.error != null && state.profiles.isEmpty) {
-        return Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(state.error!),
-              TextButton(onPressed: _refresh, child: const Text('Retry')),
-            ],
-          ),
+        return AppErrorView(
+          title: 'Couldn’t load profiles',
+          message: state.error ?? 'Please check your connection and try again.',
+          onRetry: _refresh,
         );
       }
       if (state.profiles.isEmpty) {
-        return const Center(child: Text('No profiles to discover'));
+        return _buildEmptyState(context);
       }
     }
 
@@ -204,6 +309,7 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
       final at = state.profiles.indexWhere((p) => p.uid == _currentUid);
       if (at >= 0) _profileIndex = at;
     }
+    if (state.profiles.isEmpty) return _buildEmptyState(context);
     if (_profileIndex >= state.profiles.length) _profileIndex = 0;
     final profile = _acting ?? state.profiles[_profileIndex];
     if (!_isActing) _currentUid = profile.uid;
@@ -340,12 +446,6 @@ class _ProfileHeader extends StatelessWidget {
 
   final DiscoverProfile profile;
 
-  static const _lookingForIcons = <String, IconData>{
-    'Women': Icons.female,
-    'Men': Icons.male,
-    'Everyone': Icons.groups,
-  };
-
   @override
   Widget build(BuildContext context) {
     final firstName = profile.fullName.trim().split(RegExp(r'\s+')).first;
@@ -375,31 +475,6 @@ class _ProfileHeader extends StatelessWidget {
                   ),
                 ],
               ),
-              if (profile.city.isNotEmpty)
-                Text(
-                  profile.city,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              if (profile.lookingFor.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _lookingForIcons[profile.lookingFor] ?? Icons.groups,
-                        size: 18,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Interested in ${profile.lookingFor}',
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
         ),
@@ -422,19 +497,76 @@ class _ProfileImage extends StatelessWidget {
       aspectRatio: 4 / 5,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(26),
-        child: url.isEmpty
-            ? ColoredBox(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: const Center(child: Icon(Icons.person, size: 96)),
-              )
-            : Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => ColoredBox(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                  child: const Center(child: Icon(Icons.broken_image_outlined)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            url.isEmpty
+                ? ColoredBox(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .surfaceContainerHighest,
+                    child: const Center(child: Icon(Icons.person, size: 96)),
+                  )
+                : CachedNetworkImage(
+                    imageUrl: url,
+                    fit: BoxFit.cover,
+                    placeholder: (_, _) => Container(
+                      alignment: Alignment.center,
+                      child: Image.asset(
+                        height: 100,
+                        width: 100,
+                        'assets/icons/loading-placeholder.png',
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    errorWidget: (_, _, _) => Image.asset(
+                      'assets/icons/failed-placeholder.png',
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+            if (profile.city.isNotEmpty)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  height: 72,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.black87],
+                    ),
+                  ),
                 ),
               ),
+            if (profile.city.isNotEmpty)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 14,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        profile.city,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -451,12 +583,16 @@ class _SecondaryImage extends StatelessWidget {
       aspectRatio: 4 / 5,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(26),
-        child: Image.network(
-          url,
+        child: CachedNetworkImage(
+          imageUrl: url,
           fit: BoxFit.cover,
-          errorBuilder: (_, _, _) => ColoredBox(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: const Center(child: Icon(Icons.broken_image_outlined)),
+          placeholder: (_, _) => Image.asset(
+            'assets/icons/loading-placeholder.png',
+            fit: BoxFit.cover,
+          ),
+          errorWidget: (_, _, _) => Image.asset(
+            'assets/icons/failed-placeholder.png',
+            fit: BoxFit.cover,
           ),
         ),
       ),

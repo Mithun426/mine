@@ -1,7 +1,10 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/connectivity/connectivity_provider.dart';
+import '../../../core/widgets/app_error_view.dart';
 import '../application/matches_provider.dart';
 
 class MatchesScreen extends ConsumerStatefulWidget {
@@ -22,6 +25,16 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
     bool accept,
     Future<void> animation,
   ) async {
+    final connected = await ref.read(connectivityProvider.future);
+    if (!mounted) return;
+    if (!connected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No internet connection. Reconnect and try again.'),
+        ),
+      );
+      return;
+    }
     _saving++;
     final action = accept ? acceptMatchRequest : declineMatchRequest;
     // Save while the card is animating.
@@ -63,27 +76,30 @@ class _MatchesScreenState extends ConsumerState<MatchesScreen> {
   @override
   Widget build(BuildContext context) {
     final uid = widget.uid;
+    final connected = ref.watch(connectivityProvider).value;
+    if (connected == false) {
+      return const AppErrorView(
+        title: 'No internet connection',
+        message: 'Reconnect to the internet, then try again.',
+      );
+    }
     final matches = ref.watch(matchesProvider(uid));
     final pendingRequests = ref.watch(pendingMatchRequestsProvider(uid));
     return matches.when(
       skipLoadingOnReload: true,
       loading: () => const _MatchesLoading(),
-      error: (_, _) => _MatchesMessage(
-        icon: Icons.cloud_off_outlined,
+      error: (_, _) => AppErrorView(
         title: 'Couldn’t load matches',
         message: 'Check your connection and try again.',
-        actionLabel: 'Try again',
-        onAction: () => ref.invalidate(matchesProvider(uid)),
+        onRetry: () => ref.invalidate(matchesProvider(uid)),
       ),
       data: (items) => pendingRequests.when(
         skipLoadingOnReload: true,
         loading: () => const _MatchesLoading(),
-        error: (_, _) => _MatchesMessage(
-          icon: Icons.cloud_off_outlined,
+        error: (_, _) => AppErrorView(
           title: 'Couldn’t load requests',
           message: 'Check your connection and try again.',
-          actionLabel: 'Try again',
-          onAction: () => ref.invalidate(pendingMatchRequestsProvider(uid)),
+          onRetry: () => ref.invalidate(pendingMatchRequestsProvider(uid)),
         ),
         data: (requests) {
           final visible = requests
@@ -229,15 +245,29 @@ class _PendingRequestCardState extends State<_PendingRequestCard>
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 34,
-                      backgroundImage: request.avatarUrl.isEmpty
-                          ? null
-                          : NetworkImage(request.avatarUrl),
-                      child: request.avatarUrl.isEmpty
-                          ? const Icon(Icons.person)
-                          : null,
-                    ),
+                    request.avatarUrl.isEmpty
+                        ? const CircleAvatar(
+                            radius: 34,
+                            child: Icon(Icons.person),
+                          )
+                        : ClipOval(
+                            child: SizedBox(
+                              width: 68,
+                              height: 68,
+                              child: CachedNetworkImage(
+                                imageUrl: request.avatarUrl,
+                                fit: BoxFit.cover,
+                                placeholder: (_, _) => Image.asset(
+                                  'assets/icons/loading-placeholder.png',
+                                  fit: BoxFit.cover,
+                                ),
+                                errorWidget: (_, _, _) => Image.asset(
+                                  'assets/icons/failed-placeholder.png',
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                          ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -358,7 +388,18 @@ class _MatchCard extends StatelessWidget {
                   width: 78,
                   height: 78,
                   child: match.avatarUrl.isNotEmpty
-                      ? Image.network(match.avatarUrl, fit: BoxFit.cover)
+                      ? CachedNetworkImage(
+                          imageUrl: match.avatarUrl,
+                          fit: BoxFit.cover,
+                          placeholder: (_, _) => Image.asset(
+                            'assets/icons/loading-placeholder.png',
+                            fit: BoxFit.cover,
+                          ),
+                          errorWidget: (_, _, _) => Image.asset(
+                            'assets/icons/failed-placeholder.png',
+                            fit: BoxFit.cover,
+                          ),
+                        )
                       : const ColoredBox(
                           color: Color(0xFFEDE9EF),
                           child: Center(child: Icon(Icons.person_outline)),
@@ -414,15 +455,11 @@ class _MatchesMessage extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.message,
-    this.actionLabel,
-    this.onAction,
   });
 
   final IconData icon;
   final String title;
   final String message;
-  final String? actionLabel;
-  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -458,10 +495,6 @@ class _MatchesMessage extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 18),
-              FilledButton(onPressed: onAction, child: Text(actionLabel!)),
-            ],
           ],
         ),
       ),

@@ -60,6 +60,9 @@ class DiscoverNotifier extends Notifier<DiscoverState> {
       state = state.copyWith(
         isSwiping: false,
         notice: decision == 'accept' ? 'Like/request sent' : 'Declined',
+        profiles: state.profiles
+            .where((profile) => profile.uid != target.uid)
+            .toList(),
       );
     } on RepositoryException catch (e) {
       state = state.copyWith(isSwiping: false, error: e.message);

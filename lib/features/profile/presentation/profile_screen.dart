@@ -1,7 +1,10 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/application/auth_notifier.dart';
+import '../../../core/connectivity/connectivity_provider.dart';
+import '../../../core/widgets/app_error_view.dart';
 import '../application/profile_notifier.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -92,7 +95,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       return const Center(child: CircularProgressIndicator());
     }
     if (state.error != null && !state.loaded) {
-      return Center(child: Text(state.error!));
+      return AppErrorView(
+        title: 'Couldn’t load profile',
+        message: state.error!,
+        onRetry: () =>
+            ref.read(profileNotifierProvider.notifier).load(widget.uid),
+      );
     }
 
     if (_editing) return _buildEdit(context, state);
@@ -117,77 +125,110 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             onRefresh: () =>
                 ref.read(profileNotifierProvider.notifier).load(widget.uid),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 28, 20, 12),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
               children: [
                 Center(
-                  child: CircleAvatar(
-                    radius: 58,
-                    backgroundColor: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest,
-                    backgroundImage: images.isEmpty
-                        ? null
-                        : NetworkImage(images.first),
-                    child: images.isEmpty
-                        ? Icon(
-                            Icons.person,
-                            size: 58,
+                  child: images.isEmpty
+                      ? CircleAvatar(
+                          radius: 62,
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          child: Icon(
+                            Icons.person_rounded,
+                            size: 62,
                             color: Theme.of(context)
                                 .colorScheme
                                 .onSurfaceVariant,
-                          )
-                        : null,
-                  ),
+                          ),
+                        )
+                      : ClipOval(
+                          child: SizedBox(
+                            width: 124,
+                            height: 124,
+                            child: CachedNetworkImage(
+                              imageUrl: images.first,
+                              fit: BoxFit.cover,
+                              placeholder: (_, _) => Image.asset(
+                                'assets/icons/loading-placeholder.png',
+                                fit: BoxFit.cover,
+                              ),
+                              errorWidget: (_, _, _) => Image.asset(
+                                'assets/icons/failed-placeholder.png',
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 Text(
                   displayName,
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 30),
-                Text(
-                  'Settings',
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: _menuTile(
-                    context,
-                    icon: Icons.edit_outlined,
-                    title: 'Edit profile',
-                    onTap: () => setState(() => _editing = true),
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
                   ),
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  'Help',
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 8),
-                _menuTile(
-                  context,
-                  icon: Icons.help_outline,
-                  title: 'Help & support',
-                  onTap: () => showDialog<void>(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      title: const Text('Help & support'),
-                      content: const Text(
-                        'Need assistance? Contact support from the app help center.',
+                if ((state.city as String).trim().isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.location_on_outlined,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text('Close'),
+                      const SizedBox(width: 4),
+                      Text(
+                        (state.city as String).trim(),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
+                ],
+                const SizedBox(height: 32),
+                _section(
+                  title: 'Settings',
+                  children: [
+                    _menuTile(
+                      context,
+                      icon: Icons.edit_outlined,
+                      title: 'Edit profile',
+                      subtitle: 'Update your photos and details',
+                      onTap: () => setState(() => _editing = true),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _section(
+                  title: 'Help',
+                  children: [
+                    _menuTile(
+                      context,
+                      icon: Icons.help_outline_rounded,
+                      title: 'Help & support',
+                      subtitle: 'Get assistance and answers',
+                      onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text('Help & support'),
+                          content: const Text(
+                            'Need assistance? Contact support from the app help center.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context),
+                              child: const Text('Close'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -195,7 +236,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
         SafeArea(
           top: false,
-          minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          minimum: const EdgeInsets.fromLTRB(20, 8, 20, 18),
           child: SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
@@ -204,7 +245,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               label: const Text('Logout'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.error,
-                padding: const EdgeInsets.symmetric(vertical: 14),
+                padding: const EdgeInsets.symmetric(vertical: 15),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
             ),
           ),
@@ -217,16 +261,62 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     BuildContext context, {
     required IconData icon,
     required String title,
+    String? subtitle,
     required VoidCallback onTap,
   }) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: ListTile(
-        leading: Icon(icon),
-        title: Text(title),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: onTap,
+    final colorScheme = Theme.of(context).colorScheme;
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      leading: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Icon(icon, color: colorScheme.onPrimaryContainer),
       ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      trailing: Icon(
+        Icons.chevron_right_rounded,
+        color: colorScheme.onSurfaceVariant,
+      ),
+      onTap: onTap,
+    );
+  }
+
+  Widget _section({required String title, required List<Widget> children}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+        ),
+        Material(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < children.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    indent: 74,
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                children[i],
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -349,6 +439,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 onPressed: state.isSaving
                     ? null
                     : () async {
+                        final connected = await ref.read(
+                          connectivityProvider.future,
+                        );
+                        if (!context.mounted) return;
+                        if (!connected) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'No internet connection. Reconnect and try again.',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
                         await notifier.save(
                           uid: widget.uid,
                           fullName: _fullName.text,
@@ -361,7 +465,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           lookingFor: _lookingFor,
                           photoUrls: state.photoUrls as List<String>,
                         );
-                        if (mounted) setState(() => _editing = false);
+                        if (!context.mounted) return;
+                        final latest = ref.read(profileNotifierProvider);
+                        if (latest.error != null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                'Couldn’t update profile: ${latest.error}',
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Profile updated successfully'),
+                          ),
+                        );
+                        setState(() => _editing = false);
                       },
                 child: const Text('Save changes'),
               ),
