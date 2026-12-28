@@ -445,16 +445,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 decoration: const InputDecoration(labelText: 'Full name'),
               ),
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
+              TextFormField(
                 initialValue: _gender.isEmpty ? null : _gender,
-                decoration: const InputDecoration(labelText: 'Gender'),
-                items: const ['Female', 'Male', 'Non-binary', 'Other']
-                    .map(
-                      (value) =>
-                          DropdownMenuItem(value: value, child: Text(value)),
-                    )
-                    .toList(),
-                onChanged: (value) => setState(() => _gender = value ?? ''),
+                enabled: false,
+                decoration: const InputDecoration(
+                  labelText: 'Gender',
+                  helperText: 'Gender cannot be changed',
+                ),
               ),
               const SizedBox(height: 12),
               TextField(

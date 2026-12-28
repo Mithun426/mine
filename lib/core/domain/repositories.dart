@@ -60,7 +60,7 @@ abstract interface class ProfileRepository {
 
 abstract interface class DiscoverRepository {
   Future<List<DiscoverProfileEntity>> load(String uid);
-  Future<void> saveSwipe({
+  Future<bool> saveSwipe({
     required String actorUid,
     required String targetUid,
     required String decision,

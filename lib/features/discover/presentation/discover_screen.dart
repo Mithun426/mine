@@ -279,6 +279,27 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
     ref.listen(connectivityProvider, (previous, next) {
       if (next.value == false && previous?.value != false) _showOffline();
     });
+    ref.listen(discoverNotifierProvider, (previous, next) {
+      final notice = next.notice;
+      if (notice == 'It’s a match!' && previous?.notice != notice) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: const Row(
+                children: [
+                  Icon(Icons.favorite_rounded, color: Colors.white),
+                  SizedBox(width: 10),
+                  Expanded(child: Text('It’s a match!')),
+                ],
+              ),
+              backgroundColor: Theme.of(context).colorScheme.primary,
+            ),
+          );
+          ref.read(discoverNotifierProvider.notifier).dismissNotice();
+        });
+      }
+    });
     final state = ref.watch(discoverNotifierProvider);
     final colors = Theme.of(context).colorScheme;
     final connected = ref.watch(connectivityProvider).value;

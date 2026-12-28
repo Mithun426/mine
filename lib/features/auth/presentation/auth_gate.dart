@@ -9,6 +9,7 @@ import '../../matches/presentation/matches_screen.dart';
 import '../../profile/application/profile_notifier.dart';
 import '../../profile/presentation/profile_screen.dart';
 import '../../profile/presentation/profile_setup_screen.dart';
+import '../../matches/application/matches_provider.dart';
 import 'auth_screen.dart';
 
 class AuthGate extends ConsumerWidget {
@@ -45,6 +46,9 @@ class _AuthenticatedShellState extends ConsumerState<_AuthenticatedShell> {
   String? _discoverTitle;
   bool? _lastConnected;
   ProviderSubscription<AsyncValue<bool>>? _connectivitySubscription;
+  ProviderSubscription<AsyncValue<List<MatchProfile>>>? _matchesSubscription;
+  Set<String> _knownMatchIds = {};
+  bool _matchesInitialized = false;
 
   @override
   void initState() {
@@ -79,11 +83,42 @@ class _AuthenticatedShellState extends ConsumerState<_AuthenticatedShell> {
         );
       });
     });
+    _matchesSubscription = ref.listenManual(matchesProvider(widget.uid), (
+      previous,
+      next,
+    ) {
+      final matches = next.value;
+      if (matches == null) return;
+      final ids = matches.map((match) => match.matchId).toSet();
+      if (!_matchesInitialized) {
+        _knownMatchIds = ids;
+        _matchesInitialized = true;
+        return;
+      }
+      final added = ids.difference(_knownMatchIds);
+      _knownMatchIds = ids;
+      if (added.isEmpty || !mounted) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(
+            content: Row(
+              children: [
+                Icon(Icons.favorite_rounded, color: Colors.white),
+                SizedBox(width: 10),
+                Expanded(child: Text('You have a new match!')),
+              ],
+            ),
+          ),
+        );
+      });
+    });
   }
 
   @override
   void dispose() {
     _connectivitySubscription?.close();
+    _matchesSubscription?.close();
     super.dispose();
   }
 

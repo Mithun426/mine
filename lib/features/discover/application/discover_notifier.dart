@@ -59,7 +59,7 @@ class DiscoverNotifier extends Notifier<DiscoverState> {
     );
 
     try {
-      await _repository.saveSwipe(
+      final createdMatch = await _repository.saveSwipe(
         actorUid: actorUid,
         targetUid: target.uid,
         decision: decision,
@@ -67,7 +67,9 @@ class DiscoverNotifier extends Notifier<DiscoverState> {
 
       state = state.copyWith(
         isSwiping: false,
-        notice: decision == 'accept' ? 'Like/request sent' : 'Declined',
+        notice: createdMatch
+            ? 'It’s a match!'
+            : (decision == 'accept' ? 'Like/request sent' : 'Declined'),
         profiles: state.profiles
             .where((profile) => profile.uid != target.uid)
             .toList(),

@@ -292,7 +292,7 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
   }
 
   @override
-  Future<void> saveSwipe({
+  Future<bool> saveSwipe({
     required String actorUid,
     required String targetUid,
     required String decision,
@@ -308,6 +308,7 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
           .collection('matches')
           .doc(sortedPairId(actorUid, targetUid));
 
+      var createdMatch = false;
       await _firestore.runTransaction((transaction) async {
         final mySwipe = await transaction.get(mySwipeRef);
         final otherSwipe = await transaction.get(otherSwipeRef);
@@ -327,12 +328,12 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
         }
 
         final otherAccepted =
-            otherSwipe.exists &&
-            otherSwipe.data()?['decision'] == 'accept';
+            otherSwipe.exists && otherSwipe.data()?['decision'] == 'accept';
 
         if (finalDecision == 'accept' &&
             otherAccepted &&
             !existingMatch.exists) {
+          createdMatch = true;
           final users = [actorUid, targetUid]..sort();
           transaction.set(matchRef, {
             'users': users,
@@ -340,6 +341,7 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
           });
         }
       });
+      return createdMatch;
     } catch (error) {
       throw _repositoryError(error);
     }
