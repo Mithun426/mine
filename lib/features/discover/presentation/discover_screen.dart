@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -81,9 +82,22 @@ class _DiscoverScreenState extends ConsumerState<DiscoverScreen>
     _rise = CurvedAnimation(parent: _enter, curve: Curves.easeOutCubic);
 
     _scrollController.addListener(_updateAppBarTitle);
+    _printFirebaseIdToken();
     Future<void>(
       () => ref.read(discoverNotifierProvider.notifier).load(widget.uid),
     );
+  }
+
+  Future<void> _printFirebaseIdToken() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      debugPrint('Firebase ID token: no signed-in user');
+      return;
+    }
+
+    final token = await user.getIdToken();
+    debugPrint('Firebase UID: ${user.uid}');
+    debugPrint('Firebase ID token: $token');
   }
 
   void _updateAppBarTitle() {
@@ -617,14 +631,14 @@ class _SecondaryImage extends StatelessWidget {
           imageUrl: url,
           fit: BoxFit.cover,
           placeholder: (_, _) => Container(
-                      alignment: Alignment.center,
-                      child: Image.asset(
-                        height: 100,
-                        width: 100,
-                        'assets/icons/loading-placeholder.png',
-                        fit: BoxFit.contain,
-                      ),
-                    ),
+            alignment: Alignment.center,
+            child: Image.asset(
+              height: 100,
+              width: 100,
+              'assets/icons/loading-placeholder.png',
+              fit: BoxFit.contain,
+            ),
+          ),
           errorWidget: (_, _, _) => Image.asset(
             'assets/icons/failed-placeholder.png',
             fit: BoxFit.cover,
