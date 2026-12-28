@@ -616,10 +616,15 @@ class _SecondaryImage extends StatelessWidget {
         child: CachedNetworkImage(
           imageUrl: url,
           fit: BoxFit.cover,
-          placeholder: (_, _) => Image.asset(
-            'assets/icons/loading-placeholder.png',
-            fit: BoxFit.cover,
-          ),
+          placeholder: (_, _) => Container(
+                      alignment: Alignment.center,
+                      child: Image.asset(
+                        height: 100,
+                        width: 100,
+                        'assets/icons/loading-placeholder.png',
+                        fit: BoxFit.contain,
+                      ),
+                    ),
           errorWidget: (_, _, _) => Image.asset(
             'assets/icons/failed-placeholder.png',
             fit: BoxFit.cover,
@@ -695,7 +700,7 @@ class _InterestsCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Interests',
+            'Interests ✨',
             style: Theme.of(context).textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w800),
           ),
