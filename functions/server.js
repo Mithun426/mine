@@ -56,6 +56,13 @@ app.get("/matches", async (req, res) => {
       const users = Array.isArray(matchData.users)
         ? matchData.users.map(String)
         : [];
+      if (
+        users.length !== 2 ||
+        new Set(users).size !== 2 ||
+        !users.includes(decoded.uid)
+      ) {
+        continue;
+      }
       const otherUid = users.find((uid) => uid !== decoded.uid);
       if (!otherUid) continue;
 

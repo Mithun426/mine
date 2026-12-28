@@ -42,6 +42,8 @@ demonstration. It is not connected to the Flutter app.
 
 - Express exposes `GET /matches` locally; Firebase Admin verifies the bearer
   Firebase ID token and derives the signed-in UID from the verified token.
+- The deployed swipe trigger is the single match creator; the Flutter client
+  only writes swipes and waits briefly for that match to appear.
 - Firestore matches are queried using `users array-contains <uid>`, then each
   matched user's profile is loaded.
 - The response includes `matchId`, `uid`, `fullName`, `age`, `city`,

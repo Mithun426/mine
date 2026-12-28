@@ -14,6 +14,7 @@ class DiscoverNotifier extends Notifier<DiscoverState> {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final profiles = (await _repository.load(uid))
+          .where((profile) => profile.uid != uid)
           .map(
             (profile) => DiscoverProfile(
               uid: profile.uid,

@@ -42,7 +42,7 @@ exports.syncMutualMatch = onDocumentWritten("swipes/{swipeId}", async (event) =>
       !match.exists
     ) {
       transaction.set(matchRef, {
-        members,
+        users,
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
       });
     }
