@@ -28,6 +28,28 @@ Node.js/Express matches API for Postman submission.
 - Keep real-time app updates in Firestore streams; the local Express endpoint
   is a separate read API and is not deployed or integrated into Flutter.
 
+#### SOLID principles used
+
+- **Single Responsibility Principle (SRP):** Firebase data access is separated
+  into repository classes, Riverpod notifiers manage application state,
+  presentation widgets render UI, and Express route handling remains in the
+  local API. Individual files/classes therefore have focused responsibilities.
+- **Open/Closed Principle (OCP):** Repository abstractions allow Firebase
+  implementations to be replaced or extended without rewriting every UI
+  consumer, although this project has one concrete implementation per
+  repository.
+- **Liskov Substitution Principle (LSP):** `FirebaseAuthRepository`,
+  `FirebaseProfileRepository`, `FirebaseDiscoverRepository`, and
+  `FirebaseMatchRepository` implement their corresponding repository
+  interfaces and can be supplied wherever those abstractions are expected.
+- **Interface Segregation Principle (ISP):** Authentication, profile,
+  discovery, and match operations are separated into purpose-specific
+  repository interfaces instead of one large repository contract.
+- **Dependency Inversion Principle (DIP):** Flutter features depend on
+  repository interfaces/providers rather than directly owning every Firebase
+  implementation detail. `GetIt` wiring and Riverpod providers connect those
+  abstractions to Firebase implementations at runtime.
+
 ### Database design
 
 - `profiles/{uid}` stores public profile fields.
