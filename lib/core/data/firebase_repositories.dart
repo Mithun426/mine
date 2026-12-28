@@ -302,12 +302,18 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
       final mySwipeRef = _firestore
           .collection('swipes')
           .doc(swipeDocId(actorUid, targetUid));
+      final otherSwipeRef = _firestore
+          .collection('swipes')
+          .doc(swipeDocId(targetUid, actorUid));
       final matchRef = _firestore
           .collection('matches')
           .doc(sortedPairId(actorUid, targetUid));
 
+      var createdMatch = false;
       await _firestore.runTransaction((transaction) async {
         final mySwipe = await transaction.get(mySwipeRef);
+        final otherSwipe = await transaction.get(otherSwipeRef);
+        final existingMatch = await transaction.get(matchRef);
 
         final finalDecision = mySwipe.exists
             ? (mySwipe.data()?['decision'] as String? ?? decision)
@@ -321,15 +327,22 @@ class FirebaseDiscoverRepository implements DiscoverRepository {
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
-      });
 
-      // The Cloud Function creates matches asynchronously after the swipe write.
-      for (var attempt = 0; attempt < 20; attempt++) {
-        final match = await matchRef.get();
-        if (match.exists) return true;
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      }
-      return false;
+        final otherAccepted =
+            otherSwipe.exists && otherSwipe.data()?['decision'] == 'accept';
+
+        if (finalDecision == 'accept' &&
+            otherAccepted &&
+            !existingMatch.exists) {
+          createdMatch = true;
+          final users = [actorUid, targetUid]..sort();
+          transaction.set(matchRef, {
+            'users': users,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+      });
+      return createdMatch;
     } catch (error) {
       throw _repositoryError(error);
     }

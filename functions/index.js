@@ -20,8 +20,8 @@ exports.syncMutualMatch = onDocumentWritten("swipes/{swipeId}", async (event) =>
     return;
   }
 
-  const members = [actorId, targetId].sort();
-  const matchId = `${members[0]}_${members[1]}`;
+  const users = [actorId, targetId].sort();
+  const matchId = `${users[0]}_${users[1]}`;
   const matchRef = firestore.collection("matches").doc(matchId);
   const reverseRef = firestore
     .collection("swipes")
